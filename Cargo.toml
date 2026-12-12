@@ -1,0 +1,11 @@
+[package]
+name = "makethehomework"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+gtk = { package = "gtk4", version = "0.10" }
+adw = { package = "libadwaita", version = "0.8", features = ["v1_5"] }
+rusqlite = { version = "0.37", features = ["bundled"] }
+chrono = "0.4"
+uuid = { version = "=1.16.0", features = ["v4"] }

@@ -1,0 +1,5 @@
+# List of source files containing translatable strings.
+# Please keep this file sorted alphabetically.
+data/com.flynn.MakeTheHomeWork.desktop.in
+data/com.flynn.MakeTheHomeWork.metainfo.xml.in
+data/com.flynn.MakeTheHomeWork.gschema.xml

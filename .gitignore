@@ -2,4 +2,3 @@
 /_build/
 *.json~
 /_build-deb/
-/dist/

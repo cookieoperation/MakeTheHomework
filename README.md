@@ -31,6 +31,13 @@ You can add Classes and Subobjects of classes, homework's,
 which includes multiple details about homework's like Due date, 
 Where to find it, and a short description.
 
+On GNOME, the app also puts an indicator in the top panel showing
+the next homework that is due. There is nothing extra to install:
+the first time you open Make The Homework it installs the panel
+extension by itself and turns it on. GNOME only loads new extensions
+when a session starts, so on the very first launch you may need to
+log out and back in once before the indicator appears.
+
 ## Credits
 
 The Code Was Made By Opencode Big Pickle

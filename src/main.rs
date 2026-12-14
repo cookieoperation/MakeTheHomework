@@ -20,6 +20,7 @@
 
 mod config;
 mod db;
+mod extension;
 mod ui;
 
 use std::cell::RefCell;
@@ -70,6 +71,26 @@ fn build_ui(app: &adw::Application) {
     install_actions(app, &ui);
     start_reminders(app, &ui);
     ui.window.present();
+
+    // Install the panel extension once the window is on screen, so the user
+    // never has to run the install script or toggle it manually.
+    let weak = Rc::downgrade(&ui);
+    glib::idle_add_local_once(move || {
+        let Some(ui) = weak.upgrade() else { return };
+        install_panel_extension(&ui);
+    });
+}
+
+fn install_panel_extension(ui: &Rc<ui::App>) {
+    match extension::ensure_installed() {
+        Ok(extension::Outcome::RestartRequired) => {
+            ui.show_toast(
+                "Panel extension installed. Log out and back in to show it in the top panel.",
+            );
+        }
+        Ok(_) => {}
+        Err(error) => eprintln!("Could not install the panel extension: {error}"),
+    }
 }
 
 fn install_actions(app: &adw::Application, ui: &Rc<ui::App>) {

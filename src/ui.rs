@@ -204,6 +204,13 @@ impl App {
         });
     }
 
+    /// Show a short message above the content area.
+    pub fn show_toast(&self, message: &str) {
+        let toast = adw::Toast::new(message);
+        toast.set_timeout(10);
+        self.toast_overlay.add_toast(toast);
+    }
+
     pub fn refresh(self: &Rc<Self>) {
         if let Err(error) = self.db.export_panel() {
             eprintln!("Could not update panel summary: {error}");

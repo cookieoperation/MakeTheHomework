@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Manual copy of the panel extension. Normally the app installs and enables
+# the extension by itself on first launch, so this script is only useful for
+# development or recovery.
 set -euo pipefail
 
 UUID="makethehomework@flynn"
@@ -10,8 +13,14 @@ install -m 644 "$SCRIPT_DIR/metadata.json" "$DEST/metadata.json"
 install -m 644 "$SCRIPT_DIR/extension.js" "$DEST/extension.js"
 install -m 644 "$SCRIPT_DIR/stylesheet.css" "$DEST/stylesheet.css"
 
-echo "Installed Make The Homework panel extension to:"
+echo "Copied Make The Homework panel extension to:"
 echo "  $DEST"
-echo
-echo "Log out and back in (or restart GNOME Shell), then enable it with:"
-echo "  gnome-extensions enable $UUID"
+
+if gnome-extensions enable "$UUID" 2>/dev/null; then
+  echo "The extension is enabled."
+else
+  echo
+  echo "GNOME Shell only discovers new extensions when a session starts."
+  echo "Log out and back in, then run:"
+  echo "  gnome-extensions enable $UUID"
+fi

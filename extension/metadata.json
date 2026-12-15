@@ -1,0 +1,7 @@
+{
+  "uuid": "makethehomework@flynn",
+  "name": "Make The Homework",
+  "description": "Shows upcoming homework and projects from Make The Homework in the top panel.",
+  "shell-version": ["45", "46", "47", "48", "49"],
+  "version": 1
+}

@@ -1,0 +1,9 @@
+<?xml version="1.1" encoding="UTF-8"?>
+<schemalist gettext-domain="makethehomework">
+	<schema id="com.flynn.MakeTheHomeWork" path="/com/flynn/MakeTheHomeWork/">
+		<key name="asked-extension-prompt" type="b">
+			<default>false</default>
+			<summary>Asked about installing the GNOME Shell extension</summary>
+		</key>
+	</schema>
+</schemalist>

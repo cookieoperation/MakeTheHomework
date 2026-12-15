@@ -1,0 +1,42 @@
+<?xml version="1.1" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.flynn.MakeTheHomeWork</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+
+  <name>Make The Homework</name>
+  <summary>Track homework and projects by class</summary>
+  <description>
+    <p>Make The Homework is a GNOME app that keeps track of homework and projects for every class, so you can see what is due, how much work it is, and when it needs to be finished.</p>
+    <ul>
+      <li>Organise assignments by class</li>
+      <li>Record pages, where the work is found, its ranking (easy, medium, hard, or project), and estimated time</li>
+      <li>See what is due today, tomorrow, or overdue at a glance</li>
+      <li>Get GNOME notifications when homework is about to be due</li>
+      <li>Show upcoming work in the GNOME top panel with the companion extension</li>
+    </ul>
+  </description>
+
+  <developer id="com.flynn">
+    <name>Flynn Sandridge</name>
+  </developer>
+
+  <url type="homepage">https://github.com/cookieoperation</url>
+
+  <translation type="gettext">makethehomework</translation>
+  <launchable type="desktop-id">com.flynn.MakeTheHomeWork.desktop</launchable>
+  <content_rating type="oars-1.1" />
+
+  <branding>
+    <color type="primary" scheme_preference="light">#3584e4</color>
+    <color type="primary" scheme_preference="dark">#1c71d8</color>
+  </branding>
+
+  <releases>
+    <release version="0.1.1" date="2026-14-10">
+      <description>
+        <p>initial bug fix</p>
+      </description>
+    </release>
+  </releases>
+</component>

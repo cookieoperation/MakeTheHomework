@@ -1,0 +1,49 @@
+/* Styles for the Make The Homework top panel indicator. */
+
+.mthw-panel-box {
+    spacing: 4px;
+}
+
+.mthw-panel-label {
+    font-weight: bold;
+}
+
+.mthw-section-header {
+    font-weight: bold;
+    color: #9a9996;
+}
+
+.mthw-item {
+    spacing: 12px;
+    min-width: 320px;
+}
+
+.mthw-title {
+    font-weight: bold;
+}
+
+.mthw-meta {
+    color: #9a9996;
+    font-size: 0.9em;
+}
+
+.mthw-due {
+    font-size: 0.9em;
+}
+
+.mthw-empty {
+    color: #9a9996;
+}
+
+.mthw-urgent {
+    color: #e01b24;
+}
+
+.mthw-done {
+    border-radius: 999px;
+    padding: 5px;
+}
+
+.mthw-done:hover {
+    background-color: rgba(255, 255, 255, 0.12);
+}

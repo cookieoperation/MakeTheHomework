@@ -1,0 +1,3 @@
+[D-BUS Service]
+Name=com.flynn.MakeTheHomeWork
+Exec=@bindir@/makethehomework --gapplication-service

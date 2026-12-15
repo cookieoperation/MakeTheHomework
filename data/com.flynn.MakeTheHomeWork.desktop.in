@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=Make The Homework
+Comment=Track homework and projects by class
+Exec=makethehomework
+Icon=com.flynn.MakeTheHomeWork
+Terminal=false
+Type=Application
+Categories=Education;Utility;
+Keywords=homework;school;assignment;project;class;due;teacher;
+StartupNotify=true
+DBusActivatable=true
+X-GNOME-UsesNotifications=true

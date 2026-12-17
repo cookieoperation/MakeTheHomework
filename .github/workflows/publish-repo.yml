@@ -28,7 +28,8 @@ jobs:
           sudo apt-get install -y \
             meson ninja-build cargo rustc \
             libgtk-4-dev libadwaita-1-dev libsqlite3-dev \
-            desktop-file-utils appstream appstream-util \
+            desktop-file-utils appstream gettext \
+            libglib2.0-bin pkg-config \
             dpkg-dev apt-utils gnupg librsvg2-bin
 
       - name: Build .deb package

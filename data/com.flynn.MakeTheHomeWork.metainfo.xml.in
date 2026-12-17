@@ -21,10 +21,30 @@
     <name>Flynn Sandridge</name>
   </developer>
 
-  <url type="homepage">https://github.com/cookieoperation</url>
+  <url type="homepage">https://github.com/cookieoperation/MakeTheHomework</url>
+  <url type="bugtracker">https://github.com/cookieoperation/MakeTheHomework/issues</url>
+  <url type="vcs-browser">https://github.com/cookieoperation/MakeTheHomework</url>
+
+  <screenshots>
+    <screenshot type="default">
+      <caption>Main window showing classes and homework</caption>
+      <image>https://raw.githubusercontent.com/cookieoperation/MakeTheHomework/master/screenshots/main-window.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Adding a homework assignment</caption>
+      <image>https://raw.githubusercontent.com/cookieoperation/MakeTheHomework/master/screenshots/add-homework.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>GNOME Shell extension showing upcoming homework</caption>
+      <image>https://raw.githubusercontent.com/cookieoperation/MakeTheHomework/master/screenshots/extension.png</image>
+    </screenshot>
+  </screenshots>
 
   <translation type="gettext">makethehomework</translation>
   <launchable type="desktop-id">com.flynn.MakeTheHomeWork.desktop</launchable>
+  <provides>
+    <binary>makethehomework</binary>
+  </provides>
   <content_rating type="oars-1.1" />
 
   <branding>
@@ -33,9 +53,9 @@
   </branding>
 
   <releases>
-    <release version="0.1.1" date="2026-14-10">
+    <release version="0.1.1" date="2025-12-14">
       <description>
-        <p>initial bug fix</p>
+        <p>Initial bug fix.</p>
       </description>
     </release>
   </releases>

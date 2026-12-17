@@ -11,19 +11,31 @@ school, work, or home.
 
 To Install Make The Homework,
 it is recommended for the full experience, 
-that you have GNOME Desktop Enviroment.
-Most Debian Based Operating Systems Work with it
+that you have GNOME Desktop Environment.
+Most Debian-based operating systems work with it.
 
-This Software was specifically tested on Debian with GNOME Desktop.
+This software was specifically tested on Debian with GNOME Desktop.
 
-The First Step is To Download The .deb file in the releases section.
-Go to The Files App on your computer, and click on the .deb file.
-The .deb file should open in the software application on your computer, 
-like the Software app on Debian, or the App Center app on Ubuntu.
-If Not, select the open in... option in Files, and select your software app
+### Option 1: APT repository (recommended, supports updates in Software)
 
-You should be prompted to install the Application, Click install,
-You may enter your password, and then the app is installed.
+This project publishes an APT repository via GitHub Actions/GitHub Pages.
+Add it once, then install and receive updates over time:
+
+```bash
+echo "deb [trusted=yes] https://cookieoperation.github.io/MakeTheHomework stable main" | sudo tee /etc/apt/sources.list.d/makethehomework.list
+sudo apt update
+sudo apt install makethehomework
+```
+
+After this, **Make The Homework** appears in your app grid and can be updated with your normal system updates (including GNOME Software / Software on Debian-based systems).
+
+Repository page (also shows install instructions): https://cookieoperation.github.io/MakeTheHomework
+
+### Option 2: Download the .deb
+
+Download the `.deb` file from the Releases section.
+Open it in Files and it should launch your software app (Software on Debian, App Center on Ubuntu).
+Click Install, enter your password, and the app is installed.
 
 ## Features
 

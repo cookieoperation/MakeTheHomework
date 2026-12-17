@@ -1,0 +1,181 @@
+name: Build and publish APT repo
+
+on:
+  push:
+    branches: [main, master]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            meson ninja-build cargo rustc \
+            libgtk-4-dev libadwaita-1-dev libsqlite3-dev \
+            desktop-file-utils appstream appstream-util \
+            dpkg-dev apt-utils gnupg librsvg2-bin
+
+      - name: Build .deb package
+        run: |
+          chmod +x scripts/build-deb.sh
+          ./scripts/build-deb.sh
+
+      - name: Build APT repository with AppStream metadata
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.APT_GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.APT_GPG_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          REPO_DIR="$GITHUB_WORKSPACE/_site"
+          DIST="stable"
+          COMP="main"
+          ARCH="amd64"
+
+          mkdir -p "$REPO_DIR/pool/$COMP"
+          mkdir -p "$REPO_DIR/dists/$DIST/$COMP/binary-$ARCH"
+          mkdir -p "$REPO_DIR/dists/$DIST/$COMP/dep11/icons-48x48"
+          mkdir -p "$REPO_DIR/dists/$DIST/$COMP/dep11/icons-64x64"
+          mkdir -p "$REPO_DIR/dists/$DIST/$COMP/dep11/icons-128x128"
+
+          cp dist/*.deb "$REPO_DIR/pool/$COMP/"
+
+          # Package index
+          (cd "$REPO_DIR" && dpkg-scanpackages --multiversion "pool/$COMP" > "dists/$DIST/$COMP/binary-$ARCH/Packages")
+          gzip -9fk "$REPO_DIR/dists/$DIST/$COMP/binary-$ARCH/Packages"
+          xz -9fk "$REPO_DIR/dists/$DIST/$COMP/binary-$ARCH/Packages"
+
+          # AppStream/DEP-11 metadata so GNOME Software shows app details & screenshots.
+          META="data/com.flynn.MakeTheHomeWork.metainfo.xml.in"
+          ICON_SRC="data/icons/hicolor/scalable/apps/com.flynn.MakeTheHomeWork.svg"
+
+          # Copy icon into dep11 icon locations
+          for size in 48 64 128; do
+            mkdir -p "$REPO_DIR/dists/$DIST/$COMP/dep11/icons-${size}x${size}"
+            if command -v rsvg-convert >/dev/null 2>&1; then
+              rsvg-convert -w "$size" -h "$size" "$ICON_SRC" -o "$REPO_DIR/dists/$DIST/$COMP/dep11/icons-${size}x${size}/com.flynn.MakeTheHomeWork.png" || cp "$ICON_SRC" "$REPO_DIR/dists/$DIST/$COMP/dep11/icons-${size}x${size}/com.flynn.MakeTheHomeWork.svg"
+            else
+              cp "$ICON_SRC" "$REPO_DIR/dists/$DIST/$COMP/dep11/icons-${size}x${size}/com.flynn.MakeTheHomeWork.svg"
+            fi
+          done
+
+          # Generate DEP-11 Components YAML (used by GNOME Software / PackageKit)
+          python3 scripts/generate_dep11.py "$META" "$REPO_DIR/dists/$DIST/$COMP/dep11/Components-amd64.yml"
+          gzip -9fk "$REPO_DIR/dists/$DIST/$COMP/dep11/Components-amd64.yml"
+
+          # Release file
+          (cd "$REPO_DIR/dists/$DIST" && apt-ftparchive \
+            -o APT::FTPArchive::Release::Origin="MakeTheHomework" \
+            -o APT::FTPArchive::Release::Label="Make The Homework" \
+            -o APT::FTPArchive::Release::Suite="$DIST" \
+            -o APT::FTPArchive::Release::Codename="$DIST" \
+            -o APT::FTPArchive::Release::Architectures="amd64" \
+            -o APT::FTPArchive::Release::Components="$COMP" \
+            -o APT::FTPArchive::Release::Description="Make The Homework APT repository" \
+            release . > Release)
+
+          # Optional signing
+          if [ -n "${GPG_PRIVATE_KEY:-}" ]; then
+            echo "$GPG_PRIVATE_KEY" | gpg --batch --import
+            KEY_ID="$(gpg --list-keys --with-colons | awk -F: '/^pub/{print $5; exit}')"
+            if [ -n "${GPG_PASSPHRASE:-}" ]; then
+              gpg --batch --yes --pinentry-mode loopback --passphrase "$GPG_PASSPHRASE" \
+                --default-key "$KEY_ID" -abs -o "$REPO_DIR/dists/$DIST/InRelease" "$REPO_DIR/dists/$DIST/Release"
+              gpg --batch --yes --pinentry-mode loopback --passphrase "$GPG_PASSPHRASE" \
+                --default-key "$KEY_ID" -abs -o "$REPO_DIR/dists/$DIST/Release.gpg" "$REPO_DIR/dists/$DIST/Release"
+            else
+              gpg --batch --yes --default-key "$KEY_ID" -abs -o "$REPO_DIR/dists/$DIST/InRelease" "$REPO_DIR/dists/$DIST/Release"
+              gpg --batch --yes --default-key "$KEY_ID" -abs -o "$REPO_DIR/dists/$DIST/Release.gpg" "$REPO_DIR/dists/$DIST/Release"
+            fi
+            gpg --armor --export > "$REPO_DIR/public.key"
+          fi
+
+          # APT source files users can download/add
+          cat > "$REPO_DIR/makethehomework.list" <<'EOF'
+          deb [trusted=yes] https://cookieoperation.github.io/MakeTheHomework stable main
+          EOF
+          sed -i 's/^          //' "$REPO_DIR/makethehomework.list"
+
+          cat > "$REPO_DIR/makethehomework.sources" <<'EOF'
+          Types: deb
+          URIs: https://cookieoperation.github.io/MakeTheHomework
+          Suites: stable
+          Components: main
+          Signed-By: /usr/share/keyrings/makethehomework-archive-keyring.gpg
+          EOF
+          sed -i 's/^          //' "$REPO_DIR/makethehomework.sources"
+
+          # Friendly index page with install instructions
+          cat > "$REPO_DIR/index.html" <<'HTML'
+          <!doctype html>
+          <html lang="en">
+          <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <title>Make The Homework - APT Repository</title>
+            <style>
+              body { font-family: system-ui, sans-serif; max-width: 800px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; color: #222; }
+              pre { background: #f5f5f5; padding: 1rem; overflow-x: auto; border-radius: 8px; }
+              code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+              h1 { margin-bottom: 0.25rem; }
+              .note { background: #eef6ff; border-left: 4px solid #3584e4; padding: 0.75rem 1rem; border-radius: 4px; }
+            </style>
+          </head>
+          <body>
+            <h1>Make The Homework</h1>
+            <p>APT repository for the <strong>Make The Homework</strong> GNOME app.</p>
+
+            <h2>Install (Debian / Ubuntu / GNOME-based distros)</h2>
+            <p>Add the repository and install the package:</p>
+            <pre><code>echo "deb [trusted=yes] https://cookieoperation.github.io/MakeTheHomework stable main" | sudo tee /etc/apt/sources.list.d/makethehomework.list
+          sudo apt update
+          sudo apt install makethehomework</code></pre>
+
+            <p class="note">After adding this repository, <strong>Make The Homework</strong> can be installed and updated through your system package tools. The repository also publishes AppStream metadata (description, icon, screenshots) so GNOME Software can show app details.</p>
+
+            <h2>Update</h2>
+            <pre><code>sudo apt update &amp;&amp; sudo apt upgrade</code></pre>
+
+            <h2>Uninstall</h2>
+            <pre><code>sudo apt remove makethehomework
+          sudo rm /etc/apt/sources.list.d/makethehomework.list</code></pre>
+
+            <p>Source: <a href="https://github.com/cookieoperation/MakeTheHomework">github.com/cookieoperation/MakeTheHomework</a></p>
+          </body>
+          </html>
+          HTML
+          sed -i 's/^          //' "$REPO_DIR/index.html"
+
+          # Disable Jekyll so files like dists/ are served
+          touch "$REPO_DIR/.nojekyll"
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-24.04
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

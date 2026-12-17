@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+import sys, xml.etree.ElementTree as ET
+
+meta_path, out_path = sys.argv[1], sys.argv[2]
+tree = ET.parse(meta_path)
+root = tree.getroot()
+
+def txt(tag):
+    el = root.find(tag)
+    return (el.text or '').strip() if el is not None and el.text else ''
+
+desc = root.find('description')
+desc_text = ''
+if desc is not None:
+    parts = []
+    for p in desc.findall('p'):
+        if p.text:
+            parts.append(p.text.strip())
+    ul = desc.find('ul')
+    if ul is not None:
+        for li in ul.findall('li'):
+            if li.text:
+                parts.append('- ' + li.text.strip())
+    desc_text = "\n".join(parts)
+
+screens = []
+for s in root.findall('.//screenshots/screenshot'):
+    img = s.find('image')
+    cap = s.find('caption')
+    if img is not None and img.text:
+        entry = {"default": s.get('type') == 'default', "source-image": {"url": img.text.strip()}}
+        if cap is not None and cap.text:
+            entry['caption'] = {"C": cap.text.strip()}
+        screens.append(entry)
+
+doc = {
+    "Type": "desktop-application",
+    "ID": txt('id'),
+    "Package": "makethehomework",
+    "Name": {"C": txt('name')},
+    "Summary": {"C": txt('summary')},
+    "Description": {"C": desc_text},
+    "ProjectLicense": txt('project_license'),
+    "DeveloperName": {"C": (root.findtext('developer/name') or '').strip()},
+    "Categories": ["Education", "Utility"],
+    "Keywords": {"C": ["homework", "school", "assignment", "project", "class", "due"]},
+    "Icon": {"cached": [{"name": "com.flynn.MakeTheHomeWork.png", "width": 64, "height": 64}]},
+    "Url": {u.get('type'): (u.text or '').strip() for u in root.findall('url')},
+    "Screenshots": screens,
+    "Provides": {"binaries": ["makethehomework"]},
+}
+
+def y(v, indent=0):
+    sp = '  ' * indent
+    if isinstance(v, dict):
+        lines = []
+        for k, val in v.items():
+            if isinstance(val, (dict, list)):
+                lines.append(f"{sp}{k}:")
+                lines.append(y(val, indent + 1))
+            else:
+                if isinstance(val, bool):
+                    sv = 'true' if val else 'false'
+                elif isinstance(val, (int, float)):
+                    sv = str(val)
+                elif val is None:
+                    sv = 'null'
+                else:
+                    s = str(val)
+                    if any(c in s for c in [':', '\n', '"', "'", '#']) or s.strip() != s or s == '':
+                        sv = '"' + s.replace('\\', '\\\\').replace('"', '\\"').replace('\n', '\\n') + '"'
+                    else:
+                        sv = s
+                lines.append(f"{sp}{k}: {sv}")
+        return "\n".join(lines)
+    if isinstance(v, list):
+        lines = []
+        for item in v:
+            if isinstance(item, dict):
+                first = True
+                for k, val in item.items():
+                    prefix = f"{sp}- " if first else f"{sp}  "
+                    first = False
+                    if isinstance(val, (dict, list)):
+                        lines.append(f"{prefix}{k}:")
+                        lines.append(y(val, indent + 2))
+                    else:
+                        if isinstance(val, bool):
+                            sv = 'true' if val else 'false'
+                        elif isinstance(val, (int, float)):
+                            sv = str(val)
+                        else:
+                            s = str(val)
+                            if any(c in s for c in [':', '\n', '"', "'", '#']) or s == '':
+                                sv = '"' + s.replace('\\', '\\\\').replace('"', '\\"').replace('\n', '\\n') + '"'
+                            else:
+                                sv = s
+                        lines.append(f"{prefix}{k}: {sv}")
+            else:
+                lines.append(f"{sp}- {item}")
+        return "\n".join(lines)
+    return f"{sp}{v}"
+
+with open(out_path, 'w') as f:
+    f.write(y(doc) + "\n")
+print('wrote', out_path)

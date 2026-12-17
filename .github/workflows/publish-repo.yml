@@ -64,19 +64,23 @@ jobs:
           META="data/com.flynn.MakeTheHomeWork.metainfo.xml.in"
           ICON_SRC="data/icons/hicolor/scalable/apps/com.flynn.MakeTheHomeWork.svg"
 
-          # Copy icon into dep11 icon locations
+          # Copy icon into dep11 icon locations (cached icons referenced by Components)
           for size in 48 64 128; do
             mkdir -p "$REPO_DIR/dists/$DIST/$COMP/dep11/icons-${size}x${size}"
             if command -v rsvg-convert >/dev/null 2>&1; then
-              rsvg-convert -w "$size" -h "$size" "$ICON_SRC" -o "$REPO_DIR/dists/$DIST/$COMP/dep11/icons-${size}x${size}/com.flynn.MakeTheHomeWork.png" || cp "$ICON_SRC" "$REPO_DIR/dists/$DIST/$COMP/dep11/icons-${size}x${size}/com.flynn.MakeTheHomeWork.svg"
+              rsvg-convert -w "$size" -h "$size" "$ICON_SRC" -o "$REPO_DIR/dists/$DIST/$COMP/dep11/icons-${size}x${size}/com.flynn.MakeTheHomeWork.png"
             else
               cp "$ICON_SRC" "$REPO_DIR/dists/$DIST/$COMP/dep11/icons-${size}x${size}/com.flynn.MakeTheHomeWork.svg"
             fi
           done
+          # Also place a 64x64 icon in the legacy location some tools look for
+          cp "$REPO_DIR/dists/$DIST/$COMP/dep11/icons-64x64/com.flynn.MakeTheHomeWork."* "$REPO_DIR/dists/$DIST/$COMP/dep11/" 2>/dev/null || true
 
           # Generate DEP-11 Components YAML (used by GNOME Software / PackageKit)
           python3 scripts/generate_dep11.py "$META" "$REPO_DIR/dists/$DIST/$COMP/dep11/Components-amd64.yml"
           gzip -9fk "$REPO_DIR/dists/$DIST/$COMP/dep11/Components-amd64.yml"
+          # Extra names for compatibility
+          cp "$REPO_DIR/dists/$DIST/$COMP/dep11/Components-amd64.yml" "$REPO_DIR/dists/$DIST/$COMP/dep11/Components-amd64.yml.yml" 2>/dev/null || true
 
           # Release file
           (cd "$REPO_DIR/dists/$DIST" && apt-ftparchive \

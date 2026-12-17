@@ -42,9 +42,32 @@
 
   <translation type="gettext">makethehomework</translation>
   <launchable type="desktop-id">com.flynn.MakeTheHomeWork.desktop</launchable>
+  <icon type="stock">com.flynn.MakeTheHomeWork</icon>
   <provides>
     <binary>makethehomework</binary>
+    <dbus type="user">com.flynn.MakeTheHomeWork</dbus>
   </provides>
+  <categories>
+    <category>Education</category>
+    <category>Utility</category>
+  </categories>
+  <keywords>
+    <keyword>homework</keyword>
+    <keyword>school</keyword>
+    <keyword>assignment</keyword>
+    <keyword>project</keyword>
+    <keyword>class</keyword>
+    <keyword>due</keyword>
+    <keyword>tasks</keyword>
+  </keywords>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+    <control>touch</control>
+  </supports>
+  <recommends>
+    <display_length compare="ge">360</display_length>
+  </recommends>
   <content_rating type="oars-1.1" />
 
   <branding>

@@ -48,6 +48,9 @@ fn main() -> glib::ExitCode {
         .application_id("com.flynn.MakeTheHomeWork")
         .build();
 
+    app.connect_startup(|app| {
+        install_actions(app);
+    });
     app.connect_activate(build_ui);
     app.run()
 }
@@ -69,13 +72,12 @@ fn build_ui(app: &adw::Application) {
 
     let ui = ui::App::new(app.clone(), database);
     ACTIVE_UI.with(|slot| *slot.borrow_mut() = Some(ui.clone()));
-    install_actions(app, &ui);
     start_reminders(app, &ui);
     maybe_prompt_install_extension(app);
     ui.window.present();
 }
 
-fn install_actions(app: &adw::Application, ui: &Rc<ui::App>) {
+fn install_actions(app: &adw::Application) {
     let quit = gio::ActionEntry::builder("quit")
         .activate(|app: &adw::Application, _, _| app.quit())
         .build();
@@ -84,6 +86,7 @@ fn install_actions(app: &adw::Application, ui: &Rc<ui::App>) {
         .build();
     let show = gio::ActionEntry::builder("show")
         .activate(|app: &adw::Application, _, _| {
+            app.activate();
             if let Some(window) = app.active_window() {
                 window.present();
             }
@@ -92,37 +95,82 @@ fn install_actions(app: &adw::Application, ui: &Rc<ui::App>) {
     app.add_action_entries([quit, about, show]);
 
     let new_action = gio::SimpleAction::new("new", None);
-    let weak = Rc::downgrade(ui);
+    let app_clone = app.clone();
     new_action.connect_activate(move |_, _| {
-        let Some(ui) = weak.upgrade() else { return };
-        if let Some(window) = ui.app.active_window() {
-            window.present();
-        }
-        ui.open_editor(None);
+        app_clone.activate();
+        glib::idle_add_local_once(|| {
+            ACTIVE_UI.with(|slot| {
+                if let Some(ui) = slot.borrow().clone() {
+                    if let Some(window) = ui.app.active_window() {
+                        window.present();
+                    }
+                    ui.open_editor(None);
+                }
+            });
+        });
     });
     app.add_action(&new_action);
 
     let add_class = gio::SimpleAction::new("add-class", None);
-    let weak = Rc::downgrade(ui);
+    let app_clone = app.clone();
     add_class.connect_activate(move |_, _| {
-        if let Some(ui) = weak.upgrade() {
-            ui.open_class_dialog();
-        }
+        app_clone.activate();
+        glib::idle_add_local_once(|| {
+            ACTIVE_UI.with(|slot| {
+                if let Some(ui) = slot.borrow().clone() {
+                    ui.open_class_dialog();
+                }
+            });
+        });
     });
     app.add_action(&add_class);
 
     let mark_done = gio::SimpleAction::new("mark-done", Some(glib::VariantTy::STRING));
-    let weak = Rc::downgrade(ui);
+    let app_clone = app.clone();
     mark_done.connect_activate(move |_, parameter| {
-        let Some(id) = parameter.and_then(|value| value.str()) else {
+        let Some(id) = parameter.and_then(|value| value.str().map(str::to_owned)) else {
             return;
         };
-        let Some(ui) = weak.upgrade() else { return };
-        if let Err(error) = ui.db.set_completed(id, true) {
-            eprintln!("Could not complete assignment: {error}");
-            return;
+
+        // Prefer the live UI's database if the app window is open.
+        let handled_by_ui = ACTIVE_UI.with(|slot| {
+            if let Some(ui) = slot.borrow().clone() {
+                if let Err(error) = ui.db.set_completed(&id, true) {
+                    eprintln!("Could not complete assignment: {error}");
+                    return true;
+                }
+                app_clone.withdraw_notification(&format!("assignment-{id}"));
+                ui.refresh();
+                true
+            } else {
+                false
+            }
+        });
+
+        if !handled_by_ui {
+            // App is not open: update the database directly so the extension works headlessly.
+            match Database::open() {
+                Ok(db) => {
+                    if let Err(error) = db.set_completed(&id, true) {
+                        eprintln!("Could not complete assignment: {error}");
+                    } else {
+                        if let Err(error) = db.export_panel() {
+                            eprintln!("Could not update panel summary: {error}");
+                        }
+                        app_clone.withdraw_notification(&format!("assignment-{id}"));
+                    }
+                }
+                Err(error) => eprintln!("Could not open the homework database: {error}"),
+            }
+
+            // If we were started only to handle this action, exit cleanly.
+            if app_clone.active_window().is_none() {
+                glib::idle_add_local_once({
+                    let app = app_clone.clone();
+                    move || app.quit()
+                });
+            }
         }
-        ui.refresh();
     });
     app.add_action(&mark_done);
 

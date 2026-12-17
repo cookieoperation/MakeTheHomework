@@ -76,6 +76,11 @@
   </branding>
 
   <releases>
+    <release version="0.1.2" date="2026-12-16">
+      <description>
+        <p>Fix extension actions when the app is closed and add extension install/remove controls.</p>
+      </description>
+    </release>
     <release version="0.1.1" date="2025-12-14">
       <description>
         <p>Initial bug fix.</p>

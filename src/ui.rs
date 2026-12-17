@@ -945,6 +945,12 @@ fn menu_button(label: &str) -> gtk::Button {
 
 fn build_app_menu() -> gio::Menu {
     let menu = gio::Menu::new();
+
+    let ext = gio::Menu::new();
+    ext.append(Some("Install/Update GNOME Extension"), Some("app.install-extension"));
+    ext.append(Some("Remove GNOME Extension"), Some("app.remove-extension"));
+    menu.append_section(None, &ext);
+
     let section = gio::Menu::new();
     section.append(Some("About Make The Homework"), Some("app.about"));
     section.append(Some("Quit"), Some("app.quit"));

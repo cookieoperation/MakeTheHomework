@@ -92,7 +92,57 @@ fn install_actions(app: &adw::Application) {
             }
         })
         .build();
-    app.add_action_entries([quit, about, show]);
+    let install_ext = gio::ActionEntry::builder("install-extension")
+        .activate(|app: &adw::Application, _, _| {
+            match install_and_enable_extension() {
+                Ok(msg) => {
+                    let dialog = adw::AlertDialog::new(
+                        Some("Extension installed"),
+                        Some(&msg),
+                    );
+                    dialog.add_response("ok", "OK");
+                    dialog.set_default_response(Some("ok"));
+                    dialog.present(app.active_window().as_ref());
+                }
+                Err(err) => {
+                    eprintln!("Could not install/enable extension: {err}");
+                    let dialog = adw::AlertDialog::new(
+                        Some("Extension not installed"),
+                        Some(&format!(
+                            "Could not install or enable the extension automatically:\n{err}\n\nYou can install it manually from:\n{}",
+                            extension_source_dir().display()
+                        )),
+                    );
+                    dialog.add_response("ok", "OK");
+                    dialog.set_default_response(Some("ok"));
+                    dialog.present(app.active_window().as_ref());
+                }
+            }
+        })
+        .build();
+    let remove_ext = gio::ActionEntry::builder("remove-extension")
+        .activate(|app: &adw::Application, _, _| {
+            match remove_extension() {
+                Ok(msg) => {
+                    let dialog = adw::AlertDialog::new(Some("Extension removed"), Some(&msg));
+                    dialog.add_response("ok", "OK");
+                    dialog.set_default_response(Some("ok"));
+                    dialog.present(app.active_window().as_ref());
+                }
+                Err(err) => {
+                    eprintln!("Could not remove extension: {err}");
+                    let dialog = adw::AlertDialog::new(
+                        Some("Extension not removed"),
+                        Some(&format!("Could not remove the extension:\n{err}")),
+                    );
+                    dialog.add_response("ok", "OK");
+                    dialog.set_default_response(Some("ok"));
+                    dialog.present(app.active_window().as_ref());
+                }
+            }
+        })
+        .build();
+    app.add_action_entries([quit, about, show, install_ext, remove_ext]);
 
     let new_action = gio::SimpleAction::new("new", None);
     let app_clone = app.clone();
@@ -220,26 +270,26 @@ fn maybe_prompt_install_extension(app: &adw::Application) {
                 let _ = settings.set_boolean("asked-extension-prompt", true);
 
                 if response_s == "yes" {
-                    if let Err(err) = install_and_enable_extension() {
-                        eprintln!("Could not install/enable extension: {err}");
-                        let err_dialog = adw::AlertDialog::new(
-                            Some("Extension not installed"),
-                            Some(&format!(
-                                "Could not install or enable the extension automatically:\n{err}\n\nYou can install it manually from:\n{}",
-                                extension_source_dir().display()
-                            )),
-                        );
-                        err_dialog.add_response("ok", "OK");
-                        err_dialog.set_default_response(Some("ok"));
-                        err_dialog.present(app.active_window().as_ref());
-                    } else {
-                        let ok_dialog = adw::AlertDialog::new(
-                            Some("Extension installed"),
-                            Some("The extension was installed and enabled. If you don't see it, log out and back in (or restart GNOME Shell), then check GNOME Extensions."),
-                        );
-                        ok_dialog.add_response("ok", "OK");
-                        ok_dialog.set_default_response(Some("ok"));
-                        ok_dialog.present(app.active_window().as_ref());
+                    match install_and_enable_extension() {
+                        Err(err) => {
+                            eprintln!("Could not install/enable extension: {err}");
+                            let err_dialog = adw::AlertDialog::new(
+                                Some("Extension not installed"),
+                                Some(&format!(
+                                    "Could not install or enable the extension automatically:\n{err}\n\nYou can install it manually from:\n{}",
+                                    extension_source_dir().display()
+                                )),
+                            );
+                            err_dialog.add_response("ok", "OK");
+                            err_dialog.set_default_response(Some("ok"));
+                            err_dialog.present(app.active_window().as_ref());
+                        }
+                        Ok(msg) => {
+                            let ok_dialog = adw::AlertDialog::new(Some("Extension installed"), Some(&msg));
+                            ok_dialog.add_response("ok", "OK");
+                            ok_dialog.set_default_response(Some("ok"));
+                            ok_dialog.present(app.active_window().as_ref());
+                        }
                     }
                 }
             }
@@ -256,14 +306,21 @@ fn extension_source_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("extension")
 }
 
-fn install_and_enable_extension() -> Result<(), String> {
-    let src = extension_source_dir();
-    let uuid = "makethehomework@flynn";
+fn extension_uuid() -> &'static str {
+    "makethehomework@flynn"
+}
+
+fn extension_dest_dir() -> Result<PathBuf, String> {
     let home = std::env::var("HOME").map_err(|_| "HOME is not set".to_string())?;
-    let dest = PathBuf::from(home)
+    Ok(PathBuf::from(home)
         .join(".local/share/gnome-shell/extensions")
-        .join(uuid);
-    std::fs::create_dir_all(&dest).map_err(|e| format!("create dir: {e}"))?;
+        .join(extension_uuid()))
+}
+
+fn install_and_enable_extension() -> Result<String, String> {
+    let src = extension_source_dir();
+    let dest = extension_dest_dir()?;
+    std::fs::create_dir_all(&dest).map_err(|e| format!("create dir {}: {e}", dest.display()))?;
 
     for name in ["metadata.json", "extension.js", "stylesheet.css"] {
         let from = src.join(name);
@@ -272,17 +329,47 @@ fn install_and_enable_extension() -> Result<(), String> {
             .map_err(|e| format!("copy {name} from {}: {e}", from.display()))?;
     }
 
-    // Try to enable (best effort)
+    // Best-effort enable (may not take effect until GNOME Shell reload on Wayland).
     let status = Command::new("gnome-extensions")
-        .args(["enable", uuid])
+        .args(["enable", extension_uuid()])
         .status()
         .map_err(|e| format!("run gnome-extensions: {e}"))?;
-    if !status.success() {
-        return Err(format!(
-            "gnome-extensions enable exited with status: {status}. Try enabling manually: gnome-extensions enable {uuid}"
-        ));
+
+    if status.success() {
+        Ok(format!(
+            "Installed to:\n{}\n\nThe extension was enabled. If you don't see it yet, log out and back in (or restart GNOME Shell) and check GNOME Extensions.",
+            dest.display()
+        ))
+    } else {
+        Ok(format!(
+            "Installed to:\n{}\n\nFiles were copied, but enabling it automatically failed (status: {status}).\nEnable it manually with:\n  gnome-extensions enable {}\nThen log out/in if needed.",
+            dest.display(),
+            extension_uuid()
+        ))
     }
-    Ok(())
+}
+
+fn remove_extension() -> Result<String, String> {
+    let dest = extension_dest_dir()?;
+    let uuid = extension_uuid();
+
+    // Best-effort disable first.
+    let _ = Command::new("gnome-extensions").args(["disable", uuid]).status();
+
+    if dest.exists() {
+        std::fs::remove_dir_all(&dest)
+            .map_err(|e| format!("remove {}: {e}", dest.display()))?;
+        Ok(format!(
+            "Removed extension files from:\n{}\n\nIf it is still visible, log out and back in (or restart GNOME Shell) to fully unload it.",
+            dest.display()
+        ))
+    } else {
+        Ok(format!(
+            "No installed extension files found at:\n{}\n\nIf it is still enabled, disable it in GNOME Extensions or run:\n  gnome-extensions disable {}",
+            dest.display(),
+            uuid
+        ))
+    }
 }
 
 fn show_error(app: &adw::Application, message: &str) {

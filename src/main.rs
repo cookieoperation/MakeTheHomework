@@ -237,6 +237,10 @@ fn show_about(app: &adw::Application) {
         .developers(vec!["Cookie Operation"])
         .copyright("© 2026 Flynn Sandridge")
         .build();
+        about.add_credit_section(
+        Some("Icon Foundation by"),
+        &["https://github.com/Diego-Ivan/Paper-Clip/blob/main/data/icons/hicolor/scalable/apps/io.github.diegoivan.pdf_metadata_editor.svg"],
+    );
 
     about.present(app.active_window().as_ref());
 }
@@ -252,7 +256,7 @@ fn maybe_prompt_install_extension(app: &adw::Application) {
     let dialog = adw::AlertDialog::new(
         Some("Install GNOME Shell extension?"),
         Some(
-            "Install the Make The Homework top-panel extension for GNOME Shell? You can also install it later.",
+            "Install the Make The Homework extension for GNOME? You can choose to install it later.",
         ),
     );
     dialog.add_response("no", "No");
